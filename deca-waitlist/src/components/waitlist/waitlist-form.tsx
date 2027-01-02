@@ -53,7 +53,11 @@ export function WaitlistForm() {
     const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
       const res = await fetch(FORM_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(buildPayload(r.data, { page: window.location.origin, now: new Date() })), signal: ctrl.signal });
-      if (res.ok) { setStatus("done"); return; }
+      if (res.ok) {
+        // The sign-up is saved. Ask the server to send the welcome email; if that fails, the sign-up still counts.
+        void fetch("/api/welcome", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v), keepalive: true }).catch(() => {});
+        setStatus("done"); return;
+      }
       setFailure(res.status === 429 ? "Too many attempts. Please wait a minute and try again." : "We could not save your details. Please check them and try again.");
     } catch { setFailure("We could not connect. Check your internet and try again."); }
     finally { clearTimeout(timer); }
