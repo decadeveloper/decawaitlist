@@ -11,7 +11,9 @@ const DEFAULT_FROM = "DECA <support@getdeca.com.ng>";
 /** First name only, letters only, so nobody can place links or code in an email sent by DECA. */
 function firstName(name: string): string {
   const first = name.trim().split(/\s+/)[0] ?? "";
-  return /^[\p{L}\p{M}'’-]{2,30}$/u.test(first) ? first : "Hello";
+  if (!/^[\p{L}\p{M}'’-]{2,30}$/u.test(first)) return "Hello";
+  const word = first === first.toUpperCase() ? first.toLowerCase() : first; // "ebuka" and "EBUKA" both become "Ebuka"
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 function sameSite(req: Request): boolean {
@@ -39,7 +41,7 @@ export async function POST(req: Request) {
   if (!r.ok) return NextResponse.json({ ok: false }, { status: 400 });
   if (r.spam) return NextResponse.json({ ok: true });
 
-  const name = firstName(r.data.name);
+  const details = { ...r.data, name: firstName(r.data.name) };
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -53,8 +55,8 @@ export async function POST(req: Request) {
         from: process.env.RESEND_FROM?.trim() || DEFAULT_FROM,
         to: [r.data.email],
         subject: WELCOME_SUBJECT,
-        html: welcomeHtml(name),
-        text: welcomeText(name),
+        html: welcomeHtml(details),
+        text: welcomeText(details),
       }),
       signal: AbortSignal.timeout(10000),
     });
